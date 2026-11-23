@@ -106,6 +106,7 @@ main { flex: 1; min-height: 0; padding: 0 0 14px; display: flex; }
 .card-price { font-family: "Fraunces", Georgia, serif; font-weight: 600; font-size: 18px; white-space: nowrap; }
 .card-sub { display: flex; gap: 10px; align-items: center; margin: 4px 0 0 36px; color: var(--muted); font-size: 13px; flex-wrap: wrap; }
 .card-sub .facts { flex: 1; min-width: 0; }
+.card-sub .seller { color: var(--text); white-space: nowrap; }
 .pill { border-radius: 999px; padding: 2px 10px; font-size: 12px; border: 0; cursor: pointer; appearance: none; -webkit-appearance: none; text-align: center; }
 select.pill { padding-right: 10px; }
 .pill.st-0 { background: var(--ns-bg); color: var(--ns-fg); }
@@ -579,6 +580,7 @@ function renderBody() {
         <div class="card-title"><span dir="auto">${esc([r.street, r.city].filter(Boolean).join(', ') || 'No address yet')}</span>${mapLinks(r)}</div>
         <div class="card-price">${r.price !== '' ? '₪' + fmtNum(r.price) : ''}</div></div>
       <div class="card-sub"><span class="facts">${esc(facts.join(' · '))}</span>
+        ${r.seller_name ? `<span class="seller" title="Seller">👤 <span dir="auto">${esc(r.seller_name)}</span></span>` : ''}
         ${n ? `<span class="unread" title="New chat messages">💬 ${n}</span>` : ''}
         <select class="pill ${statusClass(r)}" data-k="status" ${r._deleted ? 'disabled' : ''} title="Status">${STATUS_ORDER.map(o => `<option value="${esc(o)}" ${o === r.status ? 'selected' : ''}>${esc(optLabel(o))}</option>`).join('')}</select></div>
       <div class="card-more" ${open ? '' : 'hidden'}>
