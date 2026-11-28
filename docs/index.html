@@ -116,6 +116,10 @@ select.pill { padding-right: 10px; }
 .card-more { margin: 12px 0 0 36px; padding-top: 12px; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 8px; font-size: 14px; cursor: auto; }
 .card-more[hidden] { display: none; }
 .card-desc { white-space: pre-wrap; }
+.texts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 18px; }
+.txt b { display: block; font-weight: 500; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.txt-pros b { color: var(--se-fg); }
+.txt-cons b { color: var(--danger); }
 .kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 18px; font-size: 13px; }
 .kv b { font-weight: 400; color: var(--muted); margin-right: 4px; }
 .card-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
@@ -571,7 +575,10 @@ function renderBody() {
     if (r.attic) facts.push('attic');
     const n = S.unread[r.id] || 0;
     const open = OPEN.has(r.id);
-    const kv = S.columns.filter(c => c.key !== 'liked' && SHOWN.indexOf(c.key) < 0 && norm(r[c.key]) !== '')
+    // Free-text columns (seller description, our description, pros, cons) get their own labelled blocks
+    const texts = S.columns.filter(c => c.type === 'longtext' && norm(r[c.key]) !== '')
+      .map(c => `<div class="txt txt-${esc(c.key)}"><b>${esc(c.label)}</b><div class="card-desc" dir="auto">${esc(r[c.key])}</div></div>`).join('');
+    const kv = S.columns.filter(c => c.key !== 'liked' && c.type !== 'longtext' && SHOWN.indexOf(c.key) < 0 && norm(r[c.key]) !== '')
       .map(c => `<div><b>${esc(c.label)}</b><span dir="auto">${esc(c.type === 'date' ? fmtDate(r[c.key]) : r[c.key])}</span></div>`);
     if (r.seller_name || r.seller_phone) kv.unshift(`<div><b>Seller</b><span dir="auto">${esc(r.seller_name)}</span> ${phoneLinks(r.seller_phone)}</div>`);
     if (r.link) kv.unshift(`<div><b>Ad</b>${linkCell(r.link)}</div>`);
@@ -584,7 +591,7 @@ function renderBody() {
         ${n ? `<span class="unread" title="New chat messages">💬 ${n}</span>` : ''}
         <select class="pill ${statusClass(r)}" data-k="status" ${r._deleted ? 'disabled' : ''} title="Status">${STATUS_ORDER.map(o => `<option value="${esc(o)}" ${o === r.status ? 'selected' : ''}>${esc(optLabel(o))}</option>`).join('')}</select></div>
       <div class="card-more" ${open ? '' : 'hidden'}>
-        ${r.description ? `<div class="card-desc" dir="auto">${esc(r.description)}</div>` : ''}
+        ${texts ? `<div class="texts">${texts}</div>` : ''}
         ${kv.length ? `<div class="kv">${kv.join('')}</div>` : ''}
         <div class="card-row">${r._new ? '<span class="hint">Save first to chat</span>' : `<button data-act="chat">💬 Chat${n ? ' (' + n + ')' : ''}</button>`}
           <span class="spacer"></span>${actionButtons(r)}</div>
@@ -675,7 +682,7 @@ function openHome(id) {
       <div id="analyzeNote" hidden></div>
       ${S.analyzeReady ? '' : '<div class="note warn">Analyze isn\'t set up yet: the sheet needs a GEMINI_API_KEY (see README).</div>'}
     </div>
-    <div class="form">${others.map(c => `<label class="${c.type === 'longtext' ? 'wide' : ''}${c.type === 'checkbox' ? ' chk' : ''}">${c.type === 'checkbox' ? inputFor(c, val(c)) + esc((c.icon ? c.icon + ' ' : '') + c.label) : esc(c.label) + inputFor(c, val(c))}</label>`).join('')}</div>
+    <div class="form">${others.map(c => `<label class="${c.type === 'longtext' && c.key !== 'pros' && c.key !== 'cons' ? 'wide' : ''}${c.type === 'checkbox' ? ' chk' : ''}">${c.type === 'checkbox' ? inputFor(c, val(c)) + esc((c.icon ? c.icon + ' ' : '') + c.label) : esc(c.label) + inputFor(c, val(c))}</label>`).join('')}</div>
     ${r && !r._new ? `<div class="hint">Added by ${esc(r.created_by || '?')}${r.updated_by ? ' · last change by ' + esc(r.updated_by) : ''}</div>` : ''}
     <div class="buttons">
       <span class="hint spacer">Changes are kept on this page until you press 💾 Save.</span>
@@ -1054,7 +1061,10 @@ const Mock = {
     { key: 'rooms', label: 'Rooms', type: 'number', analyzed: true },
     { key: 'basement', label: 'Basement', type: 'checkbox', analyzed: true },
     { key: 'attic', label: 'Attic', type: 'checkbox', analyzed: true },
-    { key: 'description', label: 'Description', type: 'longtext', analyzed: true },
+    { key: 'description', label: 'Seller description', type: 'longtext', analyzed: true },
+    { key: 'our_notes', label: 'Our description', type: 'longtext' },
+    { key: 'pros', label: 'Pros', type: 'longtext' },
+    { key: 'cons', label: 'Cons', type: 'longtext' },
     { key: 'price', label: 'Price ₪', type: 'money', analyzed: true },
     { key: 'seller_name', label: 'Seller', type: 'text', analyzed: true },
     { key: 'seller_phone', label: 'Phone', type: 'phone', analyzed: true },
@@ -1064,7 +1074,7 @@ const Mock = {
   ],
   homes: [
     { id: 'h1', link: 'https://www.yad2.co.il/realestate/item/abc123', city: 'כרמיאל', street: 'שדרות נשיאי ישראל 12', plot_m2: 500, built_m2: 180, rooms: 6, basement: true,
-      description: 'בית פרטי משופץ, גינה גדולה, מרתף מואר. קרוב לבתי ספר.', price: 2650000, seller_name: 'דני', seller_phone: '054-1234567', status: 'Not seen', next_step: 'Call back Sunday', visit_date: '' },
+      description: 'בית פרטי משופץ, גינה גדולה, מרתף מואר. קרוב לבתי ספר.', our_notes: 'נראה טוב בתמונות, צריך לראות את המרתף.', pros: 'גינה גדולה\nקרוב לבית ספר', cons: 'רחוב סואן', price: 2650000, seller_name: 'דני', seller_phone: '054-1234567', status: 'Not seen', next_step: 'Call back Sunday', visit_date: '' },
     { id: 'h2', liked: true, link: 'https://www.facebook.com/groups/123/posts/456', city: 'משגב', street: '', plot_m2: 750, built_m2: 210, rooms: 7, basement: false,
       description: 'Private house with a view, needs some renovation.', price: 3100000, seller_name: 'מיכל', seller_phone: '052-7654321', status: 'Seen', next_step: '', visit_date: '2026-11-10' },
     { id: 'h3', link: 'https://www.yad2.co.il/realestate/item/zzz999', city: 'כרמיאל', street: 'הגפן 3', plot_m2: '', built_m2: 140, rooms: 5, basement: false,
